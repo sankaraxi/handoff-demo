@@ -18,6 +18,8 @@ agent_a -> detect_format -> deterministic_fix -> llm_extract -> validate --pass-
 `attempts` counts **repair** re-prompts (max 3), so a hopeless input costs 1 extraction + 3 repairs, then stops.
 If deterministic fixes already make the data valid, the LLM extract step is skipped entirely.
 
+Full documentation with screenshots: [docs/index.html](docs/index.html).
+
 ## Setup
 
 ```bash
@@ -60,5 +62,5 @@ converted, garbage failing cleanly after 3 attempts, and Agent B rejecting inval
 app.py  graph.py  schemas.py  llm.py  requirements.txt
 agents/agent_a.py  agents/agent_b.py
 handoff/detect.py  fixers.py  extract.py  validate.py  repair.py
-samples/  tests/
+samples/  tests/  docs/ (index.html + images/)
 ```

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handoff-demo — Documentation</title>
+<style>
+  :root{--bg:#14120f;--panel:#1d1a16;--line:#3a352d;--text:#ece7df;--muted:#a79f92;--accent:#ff6b5e;--ok:#4cc38a;--bad:#ff6b6b;--info:#5aa9ff;--code:#0f0e0c}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,Segoe UI,Roboto,sans-serif}
+  .wrap{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1320px;margin:0 auto}
+  nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:28px 20px;border-right:1px solid var(--line)}
+  nav h2{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+  nav a{display:block;color:var(--text);text-decoration:none;padding:5px 10px;border-radius:6px;font-size:14px}
+  nav a:hover{background:var(--panel);color:var(--accent)}
+  main{padding:40px 48px 100px;max-width:980px}
+  h1{font-size:2.4rem;margin:0 0 6px}
+  h2{font-size:1.65rem;margin:56px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
+  h3{font-size:1.15rem;margin:30px 0 8px;color:var(--accent)}
+  p,li{color:#d8d2c8}
+  a{color:var(--info)}
+  .lead{font-size:1.15rem;color:var(--muted)}
+  code{background:var(--code);padding:2px 6px;border-radius:5px;font:0.88em ui-monospace,Consolas,monospace;color:#ffb4a8}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;font:13.5px/1.55 ui-monospace,Consolas,monospace;color:#e6e1d8}
+  pre code{background:none;padding:0;color:inherit}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+  .card.ok{border-left:4px solid var(--ok)} .card.bad{border-left:4px solid var(--bad)} .card.info{border-left:4px solid var(--info)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:99px;background:#2b2620;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  figure{margin:20px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+  figure img{max-width:100%;border-radius:8px;display:block;margin:0 auto}
+  figcaption{color:var(--muted);font-size:14px;margin-top:10px}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}
+  .flow .n{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:13px ui-monospace,Consolas,monospace}
+  .flow .n.llm{border-color:var(--accent);color:#ffb4a8}.flow .n.det{border-color:var(--ok);color:#9be3bf}
+  .flow .ar{color:var(--muted)}
+  .legend span{margin-right:18px;font-size:14px}
+  .note{background:#2a2118;border:1px solid #5a4630;border-radius:10px;padding:12px 16px;color:#f0d9b8}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;border:0}main{padding:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <h2>Contents</h2>
+  <a href="#overview">1. What is this?</a>
+  <a href="#problem">2. The problem</a>
+  <a href="#architecture">3. Architecture</a>
+  <a href="#example">4. Worked example</a>
+  <a href="#walkthrough">5. UI walkthrough</a>
+  <a href="#frameworks">6. Frameworks &amp; why</a>
+  <a href="#modules">7. Module reference</a>
+  <a href="#schema">8. Ticket schema &amp; envelope</a>
+  <a href="#demo">9. 5-minute demo</a>
+  <a href="#tests">10. Tests</a>
+  <a href="#run">11. Setup &amp; run</a>
+  <a href="#limits">12. Limitations</a>
+  <a href="#layout">13. Folder layout</a>
+</nav>
+
+<main>
+<h1>handoff-demo</h1>
+<p class="lead">A fully local, single-process multi-agent prototype showing how a <strong>Data Transformation &amp; Validation Layer</strong> lets one agent hand data to another even when they speak different formats.</p>
+<p><span class="tag">Python 3.12+</span><span class="tag">Ollama</span><span class="tag">LangGraph</span><span class="tag">Pydantic</span><span class="tag">Streamlit</span><span class="tag">No cloud · No Docker · No DB</span></p>
+
+<!-- ============================================================ -->
+<h2 id="overview">1. What is this?</h2>
+<p>Two agents live in one Python process:</p>
+<div class="grid">
+  <div class="card info"><strong>Agent A — Intake Agent</strong><br>Reads messy input (support email, meeting notes) and writes it out in a format <em>the user picks</em>: <code>prose</code>, <code>loose_json</code> (deliberately sloppy) or <code>markdown_table</code>.</div>
+  <div class="card ok"><strong>Agent B — Ticket Agent</strong><br>Accepts <em>only</em> a strictly valid <code>Ticket</code>. It generates a ticket ID and a one-paragraph summary with the LLM, and rejects anything else with a clear error.</div>
+</div>
+<p>Between them sits the <strong>handoff layer</strong>: five small modules (detect → fix → extract → validate → repair) orchestrated by a LangGraph state machine. Agents exchange an A2A-style <em>envelope</em> (a plain dict) — there are no servers, no network hops between agents, and no database.</p>
+<div class="note"><strong>Core idea:</strong> never forward invalid data. Fix what can be fixed deterministically (cheap, reliable), ask the LLM only for what remains, re-validate, retry with the exact error list, and after 3 failed repairs stop with a readable report.</div>
+
+<!-- ============================================================ -->
+<h2 id="problem">2. The problem it demonstrates</h2>
+<p>Agents rarely agree on formats. Agent A might say <code>"urgency": "ASAP"</code>, <code>"effort": "2 days"</code>, <code>"deadline": "next friday"</code>; Agent B needs <code>priority: "critical"</code>, <code>estimated_hours: 16.0</code>, <code>due_date: 2026-12-25</code>. Passing A's output straight to B (“naive handoff”) simply fails:</p>
+<table>
+<tr><th>Agent A says</th><th>Agent B needs</th><th>Who fixes it</th></tr>
+<tr><td><code>"Customer Email"</code> key</td><td><code>customer_email</code></td><td>deterministic key-alias normaliser</td></tr>
+<tr><td><code>"URGENT"</code>, <code>"asap"</code></td><td><code>"high"</code>, <code>"critical"</code></td><td>deterministic synonym map</td></tr>
+<tr><td><code>"2"</code>, <code>"2 days"</code>, <code>"90 min"</code></td><td><code>float &gt; 0</code> (hours)</td><td>deterministic unit parser (1 day = 8 h)</td></tr>
+<tr><td><code>"Next Friday"</code>, <code>"in 3 days"</code></td><td>ISO <code>YYYY-MM-DD</code></td><td>deterministic date parser (dateutil + relative rules)</td></tr>
+<tr><td><code>"payments, checkout, prod"</code></td><td><code>list[str]</code>, ≥ 1 item</td><td>deterministic splitter</td></tr>
+<tr><td>Prose paragraph, no structure at all</td><td>all six fields</td><td>LLM extraction (JSON mode, temp 0)</td></tr>
+<tr><td>Field missing / wrong after extraction</td><td>valid field</td><td>LLM repair, max 3 attempts, else clean failure</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="architecture">3. Architecture</h2>
+<div class="flow">
+  <span class="n llm">agent_a</span><span class="ar">→</span>
+  <span class="n det">detect_format</span><span class="ar">→</span>
+  <span class="n det">deterministic_fix</span><span class="ar">→</span>
+  <span class="n llm">llm_extract</span><span class="ar">→</span>
+  <span class="n det">validate</span><span class="ar">→</span>
+  <span class="n llm">agent_b</span>
+</div>
+<p class="legend"><span style="color:#ffb4a8">■ uses the LLM</span> <span style="color:#9be3bf">■ deterministic (no LLM)</span></p>
+
+<pre><code>                                                      pass
+agent_a -> detect_format -> deterministic_fix -> llm_extract -> validate ----------> agent_b -> END
+                                                     ^             |
+                                                     |             | fail and attempts &lt; 3
+                                                     |             v
+                                                     |           repair ---(back to)--> validate
+                                                                   |
+                                                                   | fail and attempts &gt;= 3
+                                                                   v
+                                                             failure_report -> END</code></pre>
+
+<h3>Graph state</h3>
+<p>One <code>TypedDict</code> flows through every node (<code>graph.py</code>):</p>
+<table>
+<tr><th>Key</th><th>Meaning</th></tr>
+<tr><td><code>raw_input</code>, <code>a_style</code></td><td>User's message and the chosen Agent A output format</td></tr>
+<tr><td><code>raw_output</code></td><td>Agent A's unvalidated output</td></tr>
+<tr><td><code>format</code></td><td><code>json</code> | <code>markdown_table</code> | <code>text</code></td></tr>
+<tr><td><code>candidate</code></td><td>The working payload that gets fixed / extracted / repaired</td></tr>
+<tr><td><code>errors</code></td><td>List of <code>{field, error_type, got, expected}</code></td></tr>
+<tr><td><code>attempts</code></td><td>Number of <em>repair</em> re-prompts used (max 3)</td></tr>
+<tr><td><code>trace</code></td><td>List of <code>{stage, status, duration_ms, detail}</code></td></tr>
+<tr><td><code>result</code></td><td>Final outcome: ticket + summary, or a failure report</td></tr>
+<tr><td><code>fixes</code>, <code>history</code> <span class="tag">extra</span></td><td>Added for the UI: deterministic fixes applied, and one entry per validation attempt</td></tr>
+</table>
+
+<h3>Key design decisions</h3>
+<ul>
+  <li><strong>Deterministic before LLM.</strong> Cheap and predictable fixes always run first. If they make the data valid, the LLM extract step is skipped entirely (visible in the trace as <code>skipped</code>).</li>
+  <li><strong>Two validation passes.</strong> Pydantic first (also coerces harmless things like <code>"3.5"</code> → <code>3.5</code>), then <code>jsonschema</code> against the JSON Schema exported from the same model, applied to the normalised payload Agent B will actually receive.</li>
+  <li><strong>Repair is targeted.</strong> The LLM sees the previous attempt plus the <em>exact</em> error list and is told to fix only those fields and not to invent missing data.</li>
+  <li><strong>Hard stop.</strong> After 3 repair attempts the graph routes to <code>failure_report</code>. Agent B is never called with invalid data. A hopeless input therefore costs 1 extraction + 3 repairs.</li>
+  <li><strong>Trust the model for language, not for arithmetic.</strong> The extract prompt tells the LLM to copy phrases like “next friday” verbatim; <code>fixers.py</code> turns them into a date. (In live testing the 7B model computed “next Friday” as a Tuesday.)</li>
+</ul>
+
+<h3>The A2A-style envelope</h3>
+<pre><code>{
+  "task_id":   "a1b2c3d4",
+  "sender":    "intake_agent",
+  "receiver":  "ticket_agent",
+  "schema_id": "ticket.v1",
+  "payload":   { ...validated ticket... },
+  "timestamp": "2026-12-21T15:07:42+00:00"
+}</code></pre>
+<p>Built by <code>make_envelope()</code> in <code>schemas.py</code>. It mimics the shape of an agent-to-agent protocol message without needing a server.</p>
+
+<!-- ============================================================ -->
+<h2 id="example">4. Worked example</h2>
+<p>This is the exact run captured in the screenshots below: sample <strong>“messy prose”</strong>, Agent A format <strong>markdown_table</strong>, model <code>qwen2.5:7b</code>.</p>
+
+<h3>Input (the messy message)</h3>
+<pre><code>hey so quick one - bob from shopwave (bob@shopwave.io) pinged me, their
+checkout is totally borked, card payments just spin forever?? it's URGENT,
+he said they lose money every hour.
+he wants it sorted by next friday. i guess maybe 2 days of work? tag it
+payments / checkout / prod
+sent from my phone, sorry for typos</code></pre>
+
+<h3>Agent A output (markdown table, as Agent A's LLM produced it)</h3>
+<pre><code>| Field          | Value                                             |
+|----------------|---------------------------------------------------|
+| Title          | Shopwave Checkout Issue: Card Payments Spin Forever |
+| Priority       | URGENT                                            |
+| Customer Email | bob@shopwave.io                                   |
+| Due Date       | Next Friday                                       |
+| Tags           | payments, checkout, prod                          |
+| Estimated Hours| 2                                                 |</code></pre>
+<p>Note the problems: capitalised key names with spaces, <code>URGENT</code> isn't a valid priority, <code>Next Friday</code> isn't a date, tags are one comma-separated string and hours are a string.</p>
+
+<h3>What the layer did</h3>
+<table>
+<tr><th>Stage</th><th>Result</th></tr>
+<tr><td>detect_format</td><td><code>markdown_table</code> — parsed into a dict</td></tr>
+<tr><td>deterministic_fix</td><td>10 fixes: 6 keys renamed, <code>URGENT</code>→<code>high</code>, <code>'2'</code>→<code>2.0</code>, <code>Next Friday</code>→<code>2026-12-25</code>, tags split into a list</td></tr>
+<tr><td>llm_extract</td><td><strong>skipped</strong> — the fixes alone produced a valid ticket</td></tr>
+<tr><td>validate</td><td>0 errors (Pydantic + JSON Schema)</td></tr>
+<tr><td>agent_b</td><td>Ticket ID <code>TCK-1234</code> + LLM-written summary</td></tr>
+</table>
+
+<h3>Final payload delivered to Agent B</h3>
+<pre><code>{
+  "title": "Shopwave Checkout Issue: Card Payments Spin Forever",
+  "priority": "high",
+  "customer_email": "bob@shopwave.io",
+  "due_date": "2026-12-25",
+  "tags": ["payments", "checkout", "prod"],
+  "estimated_hours": 2.0
+}</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="walkthrough">5. UI walkthrough (with screenshots)</h2>
+<p>Start the app with <code>streamlit run app.py</code>. Every stage of the pipeline is rendered as a card, in order.</p>
+
+<h3>5.1 Main screen &amp; sidebar</h3>
+<figure><img src="images/main-screen-output.png" alt="Main screen">
+<figcaption>Left: model name, Agent A format, Naive handoff toggle, canned sample and free-text input box, and the Run button. Right: the first stage cards (raw output, detected format, deterministic fixes).</figcaption></figure>
+
+<div class="grid">
+<figure><img src="images/agent-a-output-format.png" alt="Agent A output format dropdown"><figcaption>Agent A format dropdown: <code>prose</code>, <code>loose_json</code>, <code>markdown_table</code>.</figcaption></figure>
+<figure><img src="images/canned-sample.png" alt="Canned sample dropdown"><figcaption>Four canned samples: <em>clean</em>, <em>messy prose</em>, <em>missing field</em>, <em>hopeless</em>. You can also edit the text or type your own.</figcaption></figure>
+</div>
+
+<h3>5.2 Card 1 &amp; 2 — Agent A raw output and detected format</h3>
+<figure><img src="images/agent-a-output-and-detected-format.png" alt="Agent A raw output and detected format">
+<figcaption>Agent A's untouched output, shown exactly as it will be handed over. <code>detect.py</code> recognised it as <code>markdown_table</code> (it tries JSON first, then table parsing, then falls back to text).</figcaption></figure>
+
+<h3>5.3 Card 3 — Deterministic fixes (no LLM)</h3>
+<figure><img src="images/deterministic-fixes.png" alt="Deterministic fixes">
+<figcaption>Every fix is logged in plain words: key renames, <code>URGENT → high</code>, <code>'2' → 2.0</code>, <code>'Next Friday' → 2026-12-25</code>, and the tag string split into a list. Green dot = fixes were applied.</figcaption></figure>
+
+<h3>5.4 Card 4 — Extracted JSON</h3>
+<figure><img src="images/extracted-json.png" alt="Extracted JSON">
+<figcaption>The grey caption says <em>“deterministic fixes were enough – no LLM call”</em>: the layer skipped the slow LLM step. For prose input this card shows what the LLM extracted instead.</figcaption></figure>
+
+<h3>5.5 Cards 5 &amp; 6 — Validation and the final validated JSON</h3>
+<figure><img src="images/validation-and-final-validated-json.png" alt="Validation and final JSON">
+<figcaption>Green card: the payload passed Pydantic <em>and</em> JSON Schema. When validation fails, this card turns red and lists each error as <code>field · error_type · got · expected</code>, followed by a card per retry attempt.</figcaption></figure>
+
+<h3>5.6 Card 7 — Agent B output and the trace timeline</h3>
+<figure><img src="images/agent-b-output-and-trace-timeline.png" alt="Agent B output and trace timeline">
+<figcaption>Agent B returns a ticket ID and a one-paragraph summary. The expandable <em>Trace timeline</em> shows each stage's status and duration: here <code>agent_a</code> (≈20 s) and <code>agent_b</code> (≈20 s) are the LLM calls; detect/fix/validate take ~0 ms and <code>llm_extract</code> was skipped. Total ≈ 40 s on a local 7B model.</figcaption></figure>
+
+<h3>Card colour legend</h3>
+<table>
+<tr><th>Marker</th><th>Meaning</th></tr>
+<tr><td>🟢 green</td><td>Stage succeeded / validation passed</td></tr>
+<tr><td>🔴 red</td><td>Validation errors, Agent B rejection, or failure report</td></tr>
+<tr><td>🔹 blue</td><td>Informational stage (raw output, detected format)</td></tr>
+<tr><td>⚪ grey/purple</td><td>Stage skipped (e.g., no LLM extract needed)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="frameworks">6. Frameworks &amp; libraries — what each does and why</h2>
+<table>
+<tr><th style="width:17%">Tool</th><th style="width:38%">What it does here</th><th>Why this choice</th></tr>
+<tr><td><strong>Ollama</strong> + <code>qwen2.5:7b-instruct</code></td><td>Runs the LLM locally. Used by Agent A (restyle input), the extract step, the repair step and Agent B (ticket ID + summary). Configurable via <code>OLLAMA_MODEL</code>.</td><td>Hard requirement: 100% local, no cloud APIs or keys. Ollama gives a simple local HTTP API and a <em>JSON mode</em> that forces valid JSON output. Qwen2.5-7B-instruct is small enough for a laptop yet follows JSON instructions well. Temperature is 0 for deterministic extraction.</td></tr>
+<tr><td><strong>LangGraph</strong></td><td>Defines the pipeline as a state graph: nodes (<code>agent_a</code>, <code>detect_format</code>, …), plain edges, and a <em>conditional edge</em> after <code>validate</code> that routes to <code>agent_b</code>, <code>repair</code> or <code>failure_report</code>.</td><td>The retry loop with a hard attempt limit is exactly what a state machine expresses best. It keeps routing logic in one visible place (<code>route()</code>), makes each stage a small testable function, and gives a natural place to record the trace.</td></tr>
+<tr><td><strong>langchain-ollama</strong></td><td><code>ChatOllama</code> wrapper used in <code>llm.py</code>; sets model, temperature, <code>format="json"</code> and base URL.</td><td>Thin, maintained client for Ollama that fits the LangChain/LangGraph ecosystem. All LLM access goes through one function (<code>llm.complete</code>), so it is trivially mocked in tests.</td></tr>
+<tr><td><strong>Pydantic v2</strong> (<code>pydantic[email]</code>)</td><td>Defines the <code>Ticket</code> model (<code>schemas.py</code>): title length, <code>Literal</code> priority, <code>EmailStr</code>, <code>date</code>, non-empty tags, hours &gt; 0. Validates candidates and yields machine-readable errors.</td><td>Single source of truth for “what is valid”. Gives typed validation, safe coercion, precise per-field error types (<code>missing</code>, <code>literal_error</code>, …), and exports a JSON Schema. The <code>[email]</code> extra provides real email validation.</td></tr>
+<tr><td><strong>jsonschema</strong></td><td>Second validation pass: checks the normalised payload against <code>Ticket.model_json_schema()</code>. Also feeds the schema into LLM prompts.</td><td>Spec requires the exported schema to be used for a second pass. It is also the portable contract: any non-Python agent could validate against the same schema. It guards against drift between the model and the schema.</td></tr>
+<tr><td><strong>python-dateutil</strong></td><td>Parses natural dates (<code>"Feb 3 2030"</code>) and provides <code>relativedelta</code> for “in 2 weeks”-style offsets in <code>fixers.py</code>.</td><td>Date parsing is notoriously fiddly and LLMs get date arithmetic wrong (as seen live). A battle-tested parser keeps this deterministic.</td></tr>
+<tr><td><strong>Streamlit</strong></td><td>The UI (<code>app.py</code>): sidebar controls, one bordered card per stage, spinners during LLM calls, expandable trace timeline, results kept in <code>st.session_state</code>.</td><td>A working interactive UI in ~100 lines of Python with no front-end build step, no server code and built-in state — perfect for a single-process demo.</td></tr>
+<tr><td><strong>pytest</strong></td><td>Runs 28 tests with the LLM replaced by a scripted <code>FakeLLM</code> (<code>tests/conftest.py</code>).</td><td>Fast, deterministic, offline tests; the monkeypatch fixture makes mocking <code>llm.complete</code> a one-liner.</td></tr>
+<tr><td><strong>Python stdlib</strong></td><td><code>json</code>, <code>re</code>, <code>time</code>, <code>uuid</code>, <code>datetime</code>, <code>typing</code>, <code>pathlib</code></td><td>Format detection, table parsing, timing and the JSONL trace log (<code>runs/trace.jsonl</code>) need nothing more — no database.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="modules">7. Module reference</h2>
+
+<h3>Core</h3>
+<table>
+<tr><th>File</th><th>Responsibility</th></tr>
+<tr><td><code>schemas.py</code></td><td><code>Ticket</code> model, <code>TICKET_SCHEMA</code> (exported JSON Schema), <code>make_envelope()</code></td></tr>
+<tr><td><code>llm.py</code></td><td><code>complete(prompt, system, json_mode, temperature)</code> → Ollama; <code>model_name()</code> reads <code>OLLAMA_MODEL</code></td></tr>
+<tr><td><code>graph.py</code></td><td>LangGraph nodes, routing, <code>run_pipeline()</code>, <code>run_naive()</code>, trace saving</td></tr>
+<tr><td><code>app.py</code></td><td>Streamlit UI</td></tr>
+</table>
+
+<h3>Agents</h3>
+<table>
+<tr><th>File</th><th>Responsibility</th></tr>
+<tr><td><code>agents/agent_a.py</code></td><td>Prompts the LLM to extract a ticket and emit it as <code>prose</code>, <code>loose_json</code> (intentionally wrong keys/types/missing field) or <code>markdown_table</code>; wraps output in an envelope.</td></tr>
+<tr><td><code>agents/agent_b.py</code></td><td>Strictly validates the payload (raises <code>TicketRejected</code> with the error list), then asks the LLM for a <code>TCK-####</code> ID and summary. If the model returns a malformed ID, a valid one is generated locally. A raw string is accepted only if it is itself a JSON object — no clever recovery.</td></tr>
+</table>
+
+<h3>Handoff layer (<code>handoff/</code>)</h3>
+<table>
+<tr><th>Step</th><th>File</th><th>What it does</th></tr>
+<tr><td>1</td><td><code>detect.py</code></td><td>Strips code fences → <code>json.loads</code> → markdown-table parser → fallback <code>text</code>. Two-column <em>Field | Value</em> tables become <code>{field: value}</code>; wide tables use the header as keys of the first row.</td></tr>
+<tr><td>2</td><td><code>fixers.py</code></td><td>Key aliases (<code>email</code>→<code>customer_email</code>, <code>subject</code>→<code>title</code>, <code>deadline</code>→<code>due_date</code>…), unknown keys dropped, priority synonyms (<code>urgent</code>→high, <code>asap</code>→critical…), numeric/unit strings → float hours, natural &amp; relative dates → ISO, comma/semicolon tags → list, e-mail cleanup (<code>mailto:</code>, <code>Name &lt;a@b.c&gt;</code>). Every change is logged.</td></tr>
+<tr><td>3</td><td><code>extract.py</code></td><td>LLM extraction. Prompt = today's date + target JSON Schema + one few-shot example + raw output (+ already-normalised fields). JSON mode, temperature 0. “Omit what isn't there; never invent.”</td></tr>
+<tr><td>4</td><td><code>validate.py</code></td><td>Pydantic → JSON Schema. Returns <code>(errors, normalised_payload)</code>; each error is <code>{field, error_type, got, expected}</code> with <code>error_type</code> ∈ <code>missing</code>, <code>wrong_type</code>, <code>invalid_value</code>, <code>structural</code>.</td></tr>
+<tr><td>5</td><td><code>repair.py</code></td><td>Re-prompts with original input, previous attempt and the exact error list (“fix only these fields”). <code>MAX_ATTEMPTS = 3</code>. <code>failure_report()</code> builds the readable give-up message.</td></tr>
+</table>
+
+<h3>Example validation error list</h3>
+<pre><code>[
+  {"field": "due_date",        "error_type": "missing",    "got": null,     "expected": "string, format date"},
+  {"field": "estimated_hours", "error_type": "wrong_type", "got": "2 days", "expected": "number, &gt; 0"}
+]</code></pre>
+
+<h3>Example failure report (hopeless input)</h3>
+<pre><code>Handoff FAILED after 3 attempt(s). Nothing was sent to the Ticket Agent.
+Unresolved problems:
+- title: missing (got None, expected string, 5-100 chars)
+- priority: missing (got None, expected one of low, medium, high, critical)
+- ...
+Fix the source input (or Agent A's output) and try again.</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="schema">8. The Ticket schema</h2>
+<table>
+<tr><th>Field</th><th>Type</th><th>Constraint</th></tr>
+<tr><td><code>title</code></td><td>str</td><td>5–100 characters</td></tr>
+<tr><td><code>priority</code></td><td>Literal</td><td><code>low</code> | <code>medium</code> | <code>high</code> | <code>critical</code></td></tr>
+<tr><td><code>customer_email</code></td><td>EmailStr</td><td>valid e-mail address</td></tr>
+<tr><td><code>due_date</code></td><td>date</td><td>ISO 8601 (<code>YYYY-MM-DD</code>)</td></tr>
+<tr><td><code>tags</code></td><td>list[str]</td><td>at least 1 item</td></tr>
+<tr><td><code>estimated_hours</code></td><td>float</td><td>&gt; 0</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="demo">9. The 5-minute demo, explained</h2>
+<p>Each step shows a different property of the layer. Keep the trace timeline expanded to see where time goes.</p>
+
+<div class="card bad"><strong>Step 1 — Naive failure (~1 min).</strong><br>
+Sidebar: sample <em>clean</em>, format <code>loose_json</code>, switch <strong>Naive handoff</strong> on, press Run. Agent A's sloppy JSON is sent straight to Agent B, which shows a red card listing exactly what is wrong (e.g. missing <code>title</code>, <code>priority</code> not allowed). Switch to <code>prose</code>: Agent B cannot even parse it (“structural: expected a JSON object”). <em>Message: without a layer, format mismatch = hard failure.</em></div>
+
+<div class="card ok"><strong>Step 2 — Layer success (~1 min).</strong><br>
+Switch naive off and rerun the same sample. Walk the cards top to bottom, exactly as in the <a href="#walkthrough">screenshots</a>: detected format → deterministic fixes (renames, <code>urgent</code>→<code>high</code>, <code>"2 days"</code>→<code>16.0</code>) → green validation → Agent B ticket. Point out in the trace that <code>llm_extract</code> was <em>skipped</em>. <em>Message: most mismatches are fixed cheaply and deterministically.</em></div>
+
+<div class="card info"><strong>Step 3 — Self-healing retry (~1.5 min).</strong><br>
+Use <em>messy prose</em> with format <code>prose</code>. There is no structure to fix, so the LLM extracts a candidate; if a field is missing or wrong the validation card goes red with the error list, then a retry card shows the LLM correcting <em>only</em> those fields and validation going green. Also try <em>missing field</em>: the due date genuinely isn't in the notes, so the layer refuses to invent one. <em>Message: validation errors become precise instructions for the repair prompt.</em></div>
+
+<div class="card bad"><strong>Step 4 — Clean give-up (~1 min).</strong><br>
+Use <em>hopeless</em> with format <code>prose</code> or <code>markdown_table</code>. After 3 repair attempts you get a failure report naming every unresolved field, and <em>nothing</em> is forwarded to Agent B. <em>Message: bad data is stopped at the boundary, with a human-readable reason.</em></div>
+
+<div class="card ok"><strong>Step 5 — Format switch (~30 s).</strong><br>
+Rerun <em>clean</em> with <code>markdown_table</code>, then <code>prose</code>, then <code>loose_json</code>. Different input formats, same validated ticket out. <em>Message: Agent B never needs to know what format Agent A speaks.</em></div>
+
+<div class="note"><strong>Tip:</strong> each run takes 20–100 s on a local 7B model (several LLM calls). Don't use <code>loose_json</code> for the “hopeless” step: in that mode a small Agent A sometimes hallucinates a plausible ticket from nonsense, which is schema-valid and therefore (correctly) passes the layer.</div>
+
+<!-- ============================================================ -->
+<h2 id="tests">10. Tests</h2>
+<pre><code>python -m pytest -q        # 28 tests, ~1 s, no Ollama needed</code></pre>
+<p>The LLM is replaced with a scripted <code>FakeLLM</code> that returns queued replies and records prompts.</p>
+<table>
+<tr><th>Required scenario</th><th>Test</th></tr>
+<tr><td>Valid JSON passes straight through, zero retries</td><td><code>test_valid_json_passes_straight_through</code> — only 1 LLM call (Agent B)</td></tr>
+<tr><td>Missing field repaired on retry</td><td><code>test_missing_field_repaired_on_retry</code> — also asserts the repair prompt contains the exact error</td></tr>
+<tr><td>Wrong types (<code>"2 days"</code>, <code>"urgent"</code>) coerced</td><td><code>test_wrong_types_are_coerced_without_llm</code></td></tr>
+<tr><td>Markdown table converted</td><td><code>test_markdown_table_converted</code></td></tr>
+<tr><td>Garbage fails cleanly after 3 attempts</td><td><code>test_garbage_fails_cleanly_after_3_attempts</code> — 4 LLM calls, Agent B never reached, readable report</td></tr>
+<tr><td>Agent B rejects invalid payloads</td><td><code>test_agent_b_rejects_invalid</code> (parametrised; asserts the LLM is never called)</td></tr>
+</table>
+<p>Additional unit tests cover format detection, each fixer, date/hour parsing, validation error shapes, the Ticket schema and the envelope.</p>
+
+<!-- ============================================================ -->
+<h2 id="run">11. Setup &amp; run</h2>
+<pre><code># 1. Model (default). Any installed model works via OLLAMA_MODEL, e.g. qwen2.5:7b
+ollama pull qwen2.5:7b-instruct
+
+# 2. Environment
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Start the UI
+streamlit run app.py              # opens http://localhost:8501
+
+# Optional
+set OLLAMA_MODEL=qwen2.5:7b       # PowerShell: $env:OLLAMA_MODEL = "qwen2.5:7b"
+python -m pytest -q</code></pre>
+<table>
+<tr><th>Env var</th><th>Default</th></tr>
+<tr><td><code>OLLAMA_MODEL</code></td><td><code>qwen2.5:7b-instruct</code></td></tr>
+<tr><td><code>OLLAMA_HOST</code></td><td><code>http://localhost:11434</code></td></tr>
+</table>
+<p>If the UI says “Could not run”, Ollama isn't running (<code>ollama serve</code>) or the model name in the sidebar isn't pulled. UI runs append a trace line to <code>runs/trace.jsonl</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="limits">12. Limitations &amp; honest notes</h2>
+<ul>
+  <li><strong>Valid ≠ true.</strong> The layer guarantees the <em>shape</em> of the data, not that Agent A told the truth. A hallucinated but well-formed ticket passes.</li>
+  <li><strong>“1 day = 8 hours”</strong> is a deliberate, documented assumption in the hours parser.</li>
+  <li><strong>Relative dates</strong> resolve against the machine's current date.</li>
+  <li><strong>Speed</strong> depends on your hardware: a 7B model on CPU can take tens of seconds per call.</li>
+  <li>This is a prototype: single process, in-memory state, no auth, no persistence beyond the optional JSONL trace.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="layout">13. Folder layout</h2>
+<pre><code>handoff-demo/
+├─ app.py                 Streamlit UI
+├─ graph.py               LangGraph orchestration
+├─ schemas.py             Ticket model, JSON Schema, envelope
+├─ llm.py                 Ollama wrapper
+├─ requirements.txt
+├─ README.md              Quick start
+├─ agents/
+│  ├─ agent_a.py          Intake Agent
+│  └─ agent_b.py          Ticket Agent
+├─ handoff/
+│  ├─ detect.py           1. format detection
+│  ├─ fixers.py           2. deterministic fixes
+│  ├─ extract.py          3. LLM extraction
+│  ├─ validate.py         4. Pydantic + JSON Schema validation
+│  └─ repair.py           5. LLM repair + failure report
+├─ samples/               4 canned inputs (clean, messy prose, missing field, hopeless)
+├─ tests/                 pytest suite (LLM mocked)
+├─ runs/                  optional trace.jsonl
+└─ docs/
+   ├─ index.html          this documentation
+   └─ images/             UI screenshots</code></pre>
+</main>
+</div>
+</body>
+</html>
