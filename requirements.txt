@@ -1,0 +1,7 @@
+langgraph
+langchain-ollama
+pydantic[email]
+jsonschema
+python-dateutil
+streamlit
+pytest

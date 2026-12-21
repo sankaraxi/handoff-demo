@@ -1,0 +1,8 @@
+From: jane.doe@acme.com
+Subject: Login page crashes on submit
+
+Hi team, since this morning the login page crashes whenever a customer clicks Submit.
+Please treat this as high priority. We need it fixed by 2030-06-15. I'd estimate about
+4 hours of work. Tags: bug, login, frontend.
+
+Thanks, Jane (jane.doe@acme.com)

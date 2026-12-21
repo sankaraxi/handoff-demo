@@ -1,0 +1,7 @@
+Meeting notes - weekly sync
+
+- Customer: priya@northwind.org reports the CSV export drops the last row
+- Priority: medium
+- Estimate: 3 hours
+- Tags: export, csv
+- Nobody mentioned when she needs it by.

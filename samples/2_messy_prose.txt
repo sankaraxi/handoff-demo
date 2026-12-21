@@ -1,0 +1,4 @@
+hey so quick one - bob from shopwave (bob@shopwave.io) pinged me, their checkout is totally
+borked, card payments just spin forever?? it's URGENT, he said they lose money every hour.
+he wants it sorted by next friday. i guess maybe 2 days of work? tag it payments / checkout / prod
+sent from my phone, sorry for typos
